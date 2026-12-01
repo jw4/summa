@@ -435,8 +435,8 @@ test_date_filtering() {
   fi
 
   # Test invalid date range (should show no entries)
-  local future_output=$($SUMMA --from 2025-01-01 --to 2025-12-31 "$TEST_FILE" 2>&1)
-  if echo "$future_output" | grep -q "Total entries: 3"; then
+  local future_output=$($SUMMA --from 2099-01-01 --to 2099-12-31 "$TEST_FILE" 2>&1)
+  if ! echo "$future_output" | grep -q "Total entries: [1-9]"; then
     test_pass "Future date filtering works correctly"
   else
     test_fail "Future date filtering not working"
