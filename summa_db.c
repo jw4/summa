@@ -2,9 +2,6 @@
  * summa_db.c - SQLite database implementation for Summa
  */
 
-/* Enable POSIX features for strdup, mkdir mode_t, etc. */
-#define _POSIX_C_SOURCE 200809L
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

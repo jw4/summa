@@ -1,6 +1,3 @@
-/* Enable POSIX features for strdup */
-#define _POSIX_C_SOURCE 200809L
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,6 +6,7 @@
 #include <unistd.h>
 #include <time.h>
 #include <limits.h>
+#include <errno.h>
 #include "summa.h"
 #include "summa_scan.h"
 #include "summa_db.h"
@@ -1094,16 +1092,26 @@ logline_t* parse_time_line(const char* line, int line_number) {
         entry->tags = create_taglist();
 
         char* line_copy = strdup(rest);
+        if (!line_copy) {
+            fprintf(stderr, "Line %d: Error: Failed to allocate memory for line\n", line_number);
+            if (entry->tags) {
+                free(entry->tags->tags);
+                free(entry->tags);
+            }
+            free(entry);
+            return NULL;
+        }
         char* current_pos = line_copy;
         char* desc_end = line_copy;
 
         /* Look for percentage pattern %NN */
         char* percent_pos = strstr(line_copy, "%");
         if (percent_pos && percent_pos[1] >= '0' && percent_pos[1] <= '9') {
-            int percentage_value = atoi(percent_pos + 1);
-            /* Validate percentage is within 0-100 range */
-            if (percentage_value < 0 || percentage_value > 100) {
-                fprintf(stderr, "Line %d: Warning: Invalid percentage %d%% (must be 0-100)\n", line_number, percentage_value);
+            errno = 0;
+            long percentage_value = strtol(percent_pos + 1, NULL, 10);
+            /* Validate percentage is within 0-100 range (ERANGE means overflow) */
+            if (errno == ERANGE || percentage_value < 0 || percentage_value > 100) {
+                fprintf(stderr, "Line %d: Warning: Invalid percentage %ld%% (must be 0-100)\n", line_number, percentage_value);
                 entry->percentage = 0;
             } else {
                 entry->percentage = percentage_value;
@@ -1165,6 +1173,17 @@ int parse_two_phase(FILE* input) {
         size_t len = strlen(line);
         if (len > 0 && line[len-1] == '\n') {
             line[len-1] = '\0';
+        } else if (len == sizeof(line) - 1) {
+            /* Buffer filled without a newline: line is too long unless it ends here */
+            int c = getc(input);
+            if (c != EOF && c != '\n') {
+                fprintf(stderr, "Line %d: Warning: line longer than %d bytes, skipped\n",
+                       line_number, SUMMA_LINE_BUFFER_SIZE);
+                while ((c = getc(input)) != EOF && c != '\n') {
+                    /* Drain the rest of the line */
+                }
+                continue;
+            }
         }
 
         /* Classify and process line */
@@ -1339,6 +1358,10 @@ int main(int argc, char ** argv) {
                 }
                 scan_config.include_patterns = new_include_patterns;
                 scan_config.include_patterns[scan_config.include_count - 1] = strdup(optarg);
+                if (!scan_config.include_patterns[scan_config.include_count - 1]) {
+                    fprintf(stderr, "Error: Failed to allocate memory for include pattern\n");
+                    return 1;
+                }
                 break;
             case 2004: /* --exclude */
                 /* Add exclude pattern */
@@ -1351,6 +1374,10 @@ int main(int argc, char ** argv) {
                 }
                 scan_config.exclude_patterns = new_exclude_patterns;
                 scan_config.exclude_patterns[scan_config.exclude_count - 1] = strdup(optarg);
+                if (!scan_config.exclude_patterns[scan_config.exclude_count - 1]) {
+                    fprintf(stderr, "Error: Failed to allocate memory for exclude pattern\n");
+                    return 1;
+                }
                 break;
             case 1001: /* --from */
                 if (sscanf(optarg, "%d-%d-%d", &filter_from.year, &filter_from.month, &filter_from.day) != 3) {
@@ -1374,6 +1401,10 @@ int main(int argc, char ** argv) {
                 break;
             case 1003: /* --tag */
                 filter_tag = strdup(optarg);
+                if (!filter_tag) {
+                    fprintf(stderr, "Error: Failed to allocate memory for tag filter\n");
+                    return 1;
+                }
                 break;
             case 1004: /* --sort-tags */
                 if (strcmp(optarg, "alpha") == 0 || strcmp(optarg, "alphabetical") == 0) {

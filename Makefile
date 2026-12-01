@@ -16,6 +16,7 @@ MANDIR := $(PREFIX)/share/man/man1
 CC ?= cc
 CFLAGS := -Wall -Wextra -std=c99
 CPPFLAGS := -DVERSION=\"$(GIT_VERSION)\"
+CPPFLAGS += -D_POSIX_C_SOURCE=200809L
 LDFLAGS :=
 
 # Build mode (debug or release)

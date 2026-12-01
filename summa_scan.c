@@ -2,9 +2,6 @@
  * summa_scan.c - Directory scanning and file discovery for Summa
  */
 
-/* Enable POSIX features for strdup */
-#define _POSIX_C_SOURCE 200809L
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,6 +10,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <ctype.h>
+#include <errno.h>
+#include <limits.h>
 #include <time.h>
 #include <regex.h>
 #include "summa.h"
@@ -186,6 +185,15 @@ date_t extract_date_from_filename(const char *filename) {
     return date;
 }
 
+/* Parse a leading integer like atoi, but return 0 on no digits or overflow */
+static int parse_int_component(const char *str) {
+    char *end;
+    errno = 0;
+    long value = strtol(str, &end, 10);
+    if (end == str || errno == ERANGE || value < INT_MIN || value > INT_MAX) return 0;
+    return (int)value;
+}
+
 /* Extract date from directory path */
 date_t extract_date_from_path(const char *path) {
     date_t date = {0, 0, 0};
@@ -201,17 +209,17 @@ date_t extract_date_from_path(const char *path) {
         }
 
         /* Check for year/month/day structure */
-        int year = atoi(token);
+        int year = parse_int_component(token);
         if (year >= 2000 && year <= 2100) {
             date.year = year;
             token = strtok(NULL, "/");
             if (token) {
-                int month = atoi(token);
+                int month = parse_int_component(token);
                 if (month >= 1 && month <= 12) {
                     date.month = month;
                     token = strtok(NULL, "/");
                     if (token) {
-                        int day = atoi(token);
+                        int day = parse_int_component(token);
                         if (day >= 1 && day <= 31) {
                             date.day = day;
                             free(path_copy);
@@ -404,9 +412,9 @@ static bool validate_path(const char *path, char *validated_path, size_t max_len
     }
 
     /* Copy the validated path */
-    strcpy(validated_path, canonical);
+    int written = snprintf(validated_path, max_len, "%s", canonical);
     free(canonical);
-    return true;
+    return written >= 0 && (size_t)written < max_len;
 }
 
 /* Main scan function */

@@ -625,6 +625,45 @@ test_validation() {
   else
     test_fail "Line number not reported in errors"
   fi
+
+  # Test overlong line is skipped with a warning and does not split into two lines
+  local pad=$(printf '%*s' 4085 '' | tr ' ' 'x')
+  local long_input="0900-1000 First #one\n0900-1000 ${pad}1100-1200 Injected #inject\n1000-1100 Third #three\n0900-0800 Backwards #four"
+  local long_output=$(echo -e "$long_input" | $SUMMA -v 2>&1)
+  if echo "$long_output" | grep -q "^Line 2: Warning: line longer than 4096 bytes, skipped"; then
+    test_pass "Overlong line warning works"
+  else
+    test_fail "Overlong line not reported"
+  fi
+  if echo "$long_output" | grep -q "#inject"; then
+    test_fail "Overlong line was split and tail parsed as an entry"
+  else
+    test_pass "Overlong line tail is not parsed as an entry"
+  fi
+  if echo "$long_output" | grep -q "Line 4: Error: Invalid backwards" && echo "$long_output" | grep -q "#three"; then
+    test_pass "Line numbers and parsing continue correctly after overlong line"
+  else
+    test_fail "Line numbering or parsing wrong after overlong line"
+  fi
+
+  # Test a line of exactly the buffer capacity is not treated as overlong
+  local exact_pad=$(printf '%*s' 4078 '' | tr ' ' 'x')
+  local exact_output=$(echo "0900-1000 ${exact_pad} #exact" | $SUMMA 2>&1)
+  if echo "$exact_output" | grep -q "longer than"; then
+    test_fail "Maximum-length line wrongly reported as overlong"
+  elif echo "$exact_output" | grep -q "#exact"; then
+    test_pass "Maximum-length line is parsed"
+  else
+    test_fail "Maximum-length line not parsed"
+  fi
+
+  # Test overflowing percentage is rejected like an out-of-range one
+  local huge_pct=$(echo "0900-1000 %99999999999999999999999 Huge #test" | $SUMMA 2>&1)
+  if echo "$huge_pct" | grep -q "Invalid percentage.*must be 0-100"; then
+    test_pass "Overflowing percentage detected"
+  else
+    test_fail "Overflowing percentage not detected"
+  fi
 }
 
 # Test 16: Tag Storage Without Hash
