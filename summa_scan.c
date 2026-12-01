@@ -147,12 +147,36 @@ static bool should_process_file(const char *path, scan_config_t *config) {
     return true;
 }
 
+/* Parse "N-N-N" (scanf %d semantics: leading space and sign allowed, trailing text
+ * ignored) without overflow. Returns false on a bad format or out-of-range value;
+ * outputs are written only on success. */
+bool parse_int_triple(const char *str, int *first, int *second, int *third) {
+    int values[3];
+    const char *p = str;
+    for (int i = 0; i < 3; i++) {
+        char *end;
+        errno = 0;
+        long value = strtol(p, &end, 10);
+        if (end == p || errno == ERANGE || value < INT_MIN || value > INT_MAX) return false;
+        values[i] = (int)value;
+        p = end;
+        if (i < 2) {
+            if (*p != '-') return false;
+            p++;
+        }
+    }
+    *first = values[0];
+    *second = values[1];
+    *third = values[2];
+    return true;
+}
+
 /* Extract date from filename using common patterns */
 date_t extract_date_from_filename(const char *filename) {
     date_t date = {0, 0, 0};
 
     /* Try YYYY-MM-DD pattern */
-    if (sscanf(filename, "%d-%d-%d", &date.year, &date.month, &date.day) == 3) {
+    if (parse_int_triple(filename, &date.year, &date.month, &date.day)) {
         if (date.year >= 2000 && date.year <= 2100 &&
             date.month >= 1 && date.month <= 12 &&
             date.day >= 1 && date.day <= 31) {
@@ -170,7 +194,7 @@ date_t extract_date_from_filename(const char *filename) {
     }
 
     /* Try DD-MM-YYYY pattern */
-    if (sscanf(filename, "%d-%d-%d", &date.day, &date.month, &date.year) == 3) {
+    if (parse_int_triple(filename, &date.day, &date.month, &date.year)) {
         if (date.year >= 2000 && date.year <= 2100 &&
             date.month >= 1 && date.month <= 12 &&
             date.day >= 1 && date.day <= 31) {
@@ -198,6 +222,10 @@ static int parse_int_component(const char *str) {
 date_t extract_date_from_path(const char *path) {
     date_t date = {0, 0, 0};
     char *path_copy = strdup(path);
+    if (!path_copy) {
+        fprintf(stderr, "Error: Failed to allocate memory for path date extraction\n");
+        return date;
+    }
     char *token = strtok(path_copy, "/");
 
     while (token != NULL) {
@@ -251,7 +279,11 @@ static file_info_t* analyze_file(const char *path, scan_config_t *config) {
     }
 
     /* Create file info */
-    file_info_t *info = malloc(sizeof(file_info_t));
+    file_info_t *info = calloc(1, sizeof(file_info_t));
+    if (!info) {
+        fprintf(stderr, "Error: Failed to allocate memory for file info: %s\n", path);
+        return NULL;
+    }
     info->path = strdup(path);
 
     /* Extract filename */
@@ -261,6 +293,14 @@ static file_info_t* analyze_file(const char *path, scan_config_t *config) {
         info->filename = strdup(filename);
     } else {
         info->filename = strdup(path);
+    }
+
+    if (!info->path || !info->filename) {
+        fprintf(stderr, "Error: Failed to allocate memory for file info: %s\n", path);
+        free(info->path);
+        free(info->filename);
+        free(info);
+        return NULL;
     }
 
     info->has_time_entries = true;

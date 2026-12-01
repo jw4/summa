@@ -441,6 +441,20 @@ test_date_filtering() {
   else
     test_fail "Future date filtering not working"
   fi
+
+  # Test overflowing --from/--to values are rejected
+  local ovf_from=$($SUMMA --from 99999999999-01-01 "$TEST_FILE" 2>&1 || true)
+  if echo "$ovf_from" | grep -q "Invalid date format for --from"; then
+    test_pass "Overflowing --from value rejected"
+  else
+    test_fail "Overflowing --from value not rejected"
+  fi
+  local ovf_to=$($SUMMA --to 2024-01-99999999999 "$TEST_FILE" 2>&1 || true)
+  if echo "$ovf_to" | grep -q "Invalid date format for --to"; then
+    test_pass "Overflowing --to value rejected"
+  else
+    test_fail "Overflowing --to value not rejected"
+  fi
 }
 
 # Test 11: Tag Filtering
@@ -827,6 +841,17 @@ test_date_inference() {
     test_pass "Inferred dates used in daily summary"
   else
     test_fail "Inferred dates not applied correctly"
+  fi
+
+  # Test an overflowing date in a filename is not taken as a date
+  local ovf_dir=$(mktemp -d)
+  printf '0800-0900 overflow test #work\n' > "$ovf_dir/99999999999-01-01.md"
+  local ovf_output=$($SUMMA --scan "$ovf_dir" --date-from-filename --verbose 2>&1)
+  rm -rf "$ovf_dir"
+  if echo "$ovf_output" | grep -q "Found: .*(1 entries" && ! echo "$ovf_output" | grep -q "date from filename"; then
+    test_pass "Overflowing filename date ignored"
+  else
+    test_fail "Overflowing filename date not handled"
   fi
 }
 

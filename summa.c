@@ -1380,7 +1380,7 @@ int main(int argc, char ** argv) {
                 }
                 break;
             case 1001: /* --from */
-                if (sscanf(optarg, "%d-%d-%d", &filter_from.year, &filter_from.month, &filter_from.day) != 3) {
+                if (!parse_int_triple(optarg, &filter_from.year, &filter_from.month, &filter_from.day)) {
                     fprintf(stderr, "Error: Invalid date format for --from (use YYYY-MM-DD)\n");
                     return 1;
                 }
@@ -1390,7 +1390,7 @@ int main(int argc, char ** argv) {
                 }
                 break;
             case 1002: /* --to */
-                if (sscanf(optarg, "%d-%d-%d", &filter_to.year, &filter_to.month, &filter_to.day) != 3) {
+                if (!parse_int_triple(optarg, &filter_to.year, &filter_to.month, &filter_to.day)) {
                     fprintf(stderr, "Error: Invalid date format for --to (use YYYY-MM-DD)\n");
                     return 1;
                 }
