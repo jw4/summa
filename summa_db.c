@@ -737,8 +737,8 @@ logfile_t* db_query_by_date_range(summa_db_t *db, date_t from, date_t to) {
         /* Parse date */
         const char *date_str = (const char *)sqlite3_column_text(stmt, 1);
         if (date_str) {
-            sscanf(date_str, "%d-%d-%d",
-                   &entry.date.year, &entry.date.month, &entry.date.day);
+            /* A malformed or overflowing stored date leaves the zeroed date. */
+            parse_int_triple(date_str, &entry.date.year, &entry.date.month, &entry.date.day);
         } else {
             /* Set default date if NULL */
             entry.date.year = 1900; entry.date.month = 1; entry.date.day = 1;
@@ -747,14 +747,22 @@ logfile_t* db_query_by_date_range(summa_db_t *db, date_t from, date_t to) {
         /* Parse times */
         const char *start_str = (const char *)sqlite3_column_text(stmt, 2);
         if (start_str) {
-            sscanf(start_str, "%d:%d", &entry.timespan.start.hour, &entry.timespan.start.minute);
+            int hm[2];
+            if (parse_int_seq(start_str, ':', 2, hm)) {
+                entry.timespan.start.hour = hm[0];
+                entry.timespan.start.minute = hm[1];
+            }
         } else {
             entry.timespan.start.hour = 0; entry.timespan.start.minute = 0;
         }
 
         const char *end_str = (const char *)sqlite3_column_text(stmt, 3);
         if (end_str) {
-            sscanf(end_str, "%d:%d", &entry.timespan.end.hour, &entry.timespan.end.minute);
+            int hm[2];
+            if (parse_int_seq(end_str, ':', 2, hm)) {
+                entry.timespan.end.hour = hm[0];
+                entry.timespan.end.minute = hm[1];
+            }
         } else {
             entry.timespan.end.hour = 0; entry.timespan.end.minute = 0;
         }
@@ -816,8 +824,8 @@ logfile_t* db_query_by_tag(summa_db_t *db, const char *tag) {
         /* Parse date */
         const char *date_str = (const char *)sqlite3_column_text(stmt, 1);
         if (date_str) {
-            sscanf(date_str, "%d-%d-%d",
-                   &entry.date.year, &entry.date.month, &entry.date.day);
+            /* A malformed or overflowing stored date leaves the zeroed date. */
+            parse_int_triple(date_str, &entry.date.year, &entry.date.month, &entry.date.day);
         } else {
             /* Set default date if NULL */
             entry.date.year = 1900; entry.date.month = 1; entry.date.day = 1;
@@ -826,14 +834,22 @@ logfile_t* db_query_by_tag(summa_db_t *db, const char *tag) {
         /* Parse times */
         const char *start_str = (const char *)sqlite3_column_text(stmt, 2);
         if (start_str) {
-            sscanf(start_str, "%d:%d", &entry.timespan.start.hour, &entry.timespan.start.minute);
+            int hm[2];
+            if (parse_int_seq(start_str, ':', 2, hm)) {
+                entry.timespan.start.hour = hm[0];
+                entry.timespan.start.minute = hm[1];
+            }
         } else {
             entry.timespan.start.hour = 0; entry.timespan.start.minute = 0;
         }
 
         const char *end_str = (const char *)sqlite3_column_text(stmt, 3);
         if (end_str) {
-            sscanf(end_str, "%d:%d", &entry.timespan.end.hour, &entry.timespan.end.minute);
+            int hm[2];
+            if (parse_int_seq(end_str, ':', 2, hm)) {
+                entry.timespan.end.hour = hm[0];
+                entry.timespan.end.minute = hm[1];
+            }
         } else {
             entry.timespan.end.hour = 0; entry.timespan.end.minute = 0;
         }
@@ -892,18 +908,14 @@ db_stats_t* db_get_stats(summa_db_t *db) {
 
             const char *min_date = (const char *)sqlite3_column_text(stmt, 4);
             if (min_date) {
-                sscanf(min_date, "%d-%d-%d",
-                       &stats->earliest_date.year,
-                       &stats->earliest_date.month,
-                       &stats->earliest_date.day);
+                parse_int_triple(min_date, &stats->earliest_date.year,
+                                 &stats->earliest_date.month, &stats->earliest_date.day);
             }
 
             const char *max_date = (const char *)sqlite3_column_text(stmt, 5);
             if (max_date) {
-                sscanf(max_date, "%d-%d-%d",
-                       &stats->latest_date.year,
-                       &stats->latest_date.month,
-                       &stats->latest_date.day);
+                parse_int_triple(max_date, &stats->latest_date.year,
+                                 &stats->latest_date.month, &stats->latest_date.day);
             }
         }
         sqlite3_finalize(stmt);

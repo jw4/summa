@@ -60,6 +60,7 @@ void free_scan_result(scan_result_t *result);
 logfile_t* process_scan_results(scan_result_t *scan_result, scan_config_t *config);
 
 /* Utility functions for external use */
+bool parse_int_seq(const char *str, char sep, int count, int *out);
 bool parse_int_triple(const char *str, int *first, int *second, int *third);
 date_t extract_date_from_filename(const char *filename);
 date_t extract_date_from_path(const char *path);

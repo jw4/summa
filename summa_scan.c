@@ -147,27 +147,37 @@ static bool should_process_file(const char *path, scan_config_t *config) {
     return true;
 }
 
-/* Parse "N-N-N" (scanf %d semantics: leading space and sign allowed, trailing text
- * ignored) without overflow. Returns false on a bad format or out-of-range value;
- * outputs are written only on success. */
-bool parse_int_triple(const char *str, int *first, int *second, int *third) {
+/* Parse count integers separated by sep, such as "N-N-N" or "N:N" (scanf %d
+ * semantics: leading space and sign allowed, trailing text ignored) without
+ * overflow. Returns false on a bad format or out-of-range value; out is written
+ * only on success. count must be at most 3. */
+bool parse_int_seq(const char *str, char sep, int count, int *out) {
     int values[3];
     const char *p = str;
-    for (int i = 0; i < 3; i++) {
+    if (count < 1 || count > 3) return false;
+    for (int i = 0; i < count; i++) {
         char *end;
         errno = 0;
         long value = strtol(p, &end, 10);
         if (end == p || errno == ERANGE || value < INT_MIN || value > INT_MAX) return false;
         values[i] = (int)value;
         p = end;
-        if (i < 2) {
-            if (*p != '-') return false;
+        if (i < count - 1) {
+            if (*p != sep) return false;
             p++;
         }
     }
-    *first = values[0];
-    *second = values[1];
-    *third = values[2];
+    for (int i = 0; i < count; i++) out[i] = values[i];
+    return true;
+}
+
+/* Parse "N-N-N"; see parse_int_seq. */
+bool parse_int_triple(const char *str, int *first, int *second, int *third) {
+    int v[3];
+    if (!parse_int_seq(str, '-', 3, v)) return false;
+    *first = v[0];
+    *second = v[1];
+    *third = v[2];
     return true;
 }
 
