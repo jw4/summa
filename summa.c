@@ -277,7 +277,8 @@ void print_usage(const char *progname) {
     printf("  --exclude PATTERN   Exclude files matching pattern\n");
     printf("\n");
     printf("Database operations:\n");
-    printf("  --db [PATH]         Use SQLite database (default: ~/.summa/summa.db)\n");
+    printf("  --db [PATH]         Use SQLite database (default: ~/.summa/summa.db);\n");
+    printf("                      PATH ends in .db, .sqlite or .sqlite3, or use --db=PATH\n");
     printf("  --import            Import parsed entries into database\n");
     printf("  --db-stats          Show database statistics\n");
     printf("  --db-vacuum         Optimize database storage\n");
@@ -1240,6 +1241,26 @@ int parse_two_phase(FILE* input) {
     return 0; /* Success */
 }
 
+/* True when s names a database file rather than an option or a log file, so
+ * "--db PATH" can take a separate argument: getopt's optional_argument only
+ * accepts "--db=PATH", and a bare log FILE must still follow "--db". */
+static bool is_db_path_arg(const char *s) {
+    static const char *const exts[] = {".db", ".sqlite", ".sqlite3"};
+    size_t len, ext_len, i;
+
+    if (s == NULL || s[0] == '-') {
+        return false;
+    }
+    len = strlen(s);
+    for (i = 0; i < sizeof(exts) / sizeof(exts[0]); i++) {
+        ext_len = strlen(exts[i]);
+        if (len > ext_len && strcmp(s + len - ext_len, exts[i]) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /* Main function */
 int main(int argc, char ** argv) {
     int opt;
@@ -1422,7 +1443,11 @@ int main(int argc, char ** argv) {
             /* Database options */
             case 3001: /* --db */
                 use_db = true;
-                db_path = optarg ? optarg : NULL;
+                if (optarg) {
+                    db_path = optarg;
+                } else if (optind < argc && is_db_path_arg(argv[optind])) {
+                    db_path = argv[optind++];
+                }
                 break;
             case 3002: /* --import */
                 db_import = true;

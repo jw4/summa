@@ -105,6 +105,9 @@ When values are equal, tags fall back to alphabetical order.
 .BR \-\-db " " \fI[PATH]\fR
 Use SQLite database. If PATH is specified, use that database file.
 Otherwise use the default location (~/.summa/summa.db).
+PATH may follow as a separate argument when it ends in .db, .sqlite or
+.sqlite3; any other path needs \-\-db=PATH, so a log FILE after \-\-db is
+still read as input.
 .TP
 .B \-\-import
 Import parsed entries into the database. Must be used with \-\-db.

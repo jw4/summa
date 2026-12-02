@@ -951,7 +951,41 @@ main() {
 
   check_prerequisites
 
-  # Run all tests
+  # Database path argument: "--db PATH" and "--db=PATH" both choose the file
+test_db_path() {
+  print_test "Database path argument"
+
+  local tmp
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/summa-db.XXXXXX")
+  local log="$tmp/2024-01-15.md"
+  echo "0800-0900 Morning meeting #work" >"$log"
+
+  HOME="$tmp/home" $SUMMA --db "$tmp/sep.db" --import "$log" >/dev/null 2>&1 || true
+  if [ -f "$tmp/sep.db" ] && [ ! -e "$tmp/home/.summa/summa.db" ]; then
+    test_pass "--db PATH (separate argument) writes PATH"
+  else
+    test_fail "--db PATH (separate argument) did not write PATH"
+  fi
+
+  HOME="$tmp/home" $SUMMA --db="$tmp/eq.db" --import "$log" >/dev/null 2>&1 || true
+  if [ -f "$tmp/eq.db" ]; then
+    test_pass "--db=PATH writes PATH"
+  else
+    test_fail "--db=PATH did not write PATH"
+  fi
+
+  rm -rf "$tmp/home"
+  HOME="$tmp/home" $SUMMA --db --import "$log" >/dev/null 2>&1 || true
+  if grep -q "Morning meeting" "$log" && [ -f "$tmp/home/.summa/summa.db" ]; then
+    test_pass "--db before a log FILE keeps the default database"
+  else
+    test_fail "--db before a log FILE took FILE as the database"
+  fi
+
+  rm -rf "$tmp"
+}
+
+# Run all tests
   print_header "Core Functionality"
   test_version_help
   test_basic
@@ -986,6 +1020,9 @@ main() {
   test_formats
   test_csv_format
   test_json_format
+
+  print_header "Database"
+  test_db_path
 
   print_header "Performance"
   test_performance

@@ -247,7 +247,7 @@ summa --db --db-backup ~/backup.db    # Create backup
 summa --db ~/.mydata/time.db --import logfile.md
 ```
 
-The database is stored at `~/.summa/summa.db` by default. All query operations work with the same filtering and summary options as file-based parsing.
+The database is stored at `~/.summa/summa.db` by default. A path given as a separate argument after `--db` must end in `.db`, `.sqlite` or `.sqlite3`; use `--db=PATH` for any other name. All query operations work with the same filtering and summary options as file-based parsing.
 
 ### Tag Sorting
 
