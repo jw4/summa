@@ -943,15 +943,7 @@ test_scan_aggregation() {
 }
 
 # Main test execution
-main() {
-  echo -e "${MAGENTA}╔════════════════════════════════════════════════════╗${NC}"
-  echo -e "${MAGENTA}║          Summa Parser - Test Suite                ║${NC}"
-  echo -e "${MAGENTA}╚════════════════════════════════════════════════════╝${NC}"
-  echo
-
-  check_prerequisites
-
-  # Database path argument: "--db PATH" and "--db=PATH" both choose the file
+# Database path argument: "--db PATH" and "--db=PATH" both choose the file
 test_db_path() {
   print_test "Database path argument"
 
@@ -974,7 +966,7 @@ test_db_path() {
     test_fail "--db=PATH did not write PATH"
   fi
 
-  rm -rf "$tmp/home"
+  rm -rf "${tmp:?}/home"
   HOME="$tmp/home" $SUMMA --db --import "$log" >/dev/null 2>&1 || true
   if grep -q "Morning meeting" "$log" && [ -f "$tmp/home/.summa/summa.db" ]; then
     test_pass "--db before a log FILE keeps the default database"
@@ -984,6 +976,14 @@ test_db_path() {
 
   rm -rf "$tmp"
 }
+
+main() {
+  echo -e "${MAGENTA}╔════════════════════════════════════════════════════╗${NC}"
+  echo -e "${MAGENTA}║          Summa Parser - Test Suite                ║${NC}"
+  echo -e "${MAGENTA}╚════════════════════════════════════════════════════╝${NC}"
+  echo
+
+  check_prerequisites
 
 # Run all tests
   print_header "Core Functionality"
