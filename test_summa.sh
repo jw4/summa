@@ -985,7 +985,7 @@ main() {
 
   check_prerequisites
 
-# Run all tests
+  # Run all tests
   print_header "Core Functionality"
   test_version_help
   test_basic
